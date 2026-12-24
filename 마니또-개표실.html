@@ -1,0 +1,36 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>마니또 어워즈 · 개표실</title>
+<style>
+body{background:radial-gradient(ellipse at top left,#30131c,transparent 45%),radial-gradient(ellipse at top right,#0c2547,transparent 45%),#0b0a10;color:#fff6e4;font:16px/1.65 system-ui;margin:0 auto;max-width:1080px;padding:5vw;min-height:100vh}small,h2,b{color:#f4ce85}small{letter-spacing:3px}h1{font-size:clamp(30px,5vw,52px);margin:14px 0}p{color:#d1c9c2}button,label{display:inline-block;background:#f4ce85;color:#221707;border:0;border-radius:7px;padding:12px 18px;font:inherit;font-weight:bold;cursor:pointer;margin:4px}button{background:#ffffff13;color:white}label:focus-within{outline:2px solid white}input{position:absolute;opacity:0;width:1px}article,details{border:1px solid #594933;background:#131217;border-radius:14px;padding:20px;margin:10px 0}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:12px}h3{margin:0}summary{cursor:pointer}div{white-space:pre-wrap;overflow-wrap:anywhere}meter{width:55%;accent-color:gold;margin:0 8px}hr{border:0;border-top:1px solid #45392a;margin:28px 0}
+</style>
+<small>DOMINO’S　 /　 2026 MANITTO AWARDS</small>
+<h1>마니또 어워즈 개표실</h1>
+<p>Google 설문지 → 응답 → ⋮ → 응답 다운로드(.csv)에서 받은 파일을 열어주세요. ZIP이면 먼저 압축을 풀어주세요.<br>집계는 이 기기에서만 진행됩니다. 새 투표를 반영하려면 최신 파일을 다시 열어주세요.</p>
+<label>응답 CSV 열기<input type="file" accept=".csv,text/csv"></label><button onclick="location.reload()">화면 비우기</button><hr><main></main>
+<script>
+const titles=['빡게이상','올해의 도파민상','인간 비타민상','리액션 장인상','은은한 광기상','천사상','개싸가지상','반전매력상','남미새상','여미새상','촌철살인상','관상'],people='이강림 김강민 정지연 이중훈 조현우 김혜원 임소영 신은성'.split(' ');
+function parse(s){
+let rows=[],row=[],field='',quoted=false;
+for(let i=0;i<s.length;i++){let c=s[i];if(c==='"'){if(quoted&&s[i+1]==='"'){field+='"';i++}else quoted=!quoted}
+else if(!quoted&&c===','){row.push(field);field=''}
+else if(!quoted&&(c==='\n'||c==='\r')){row.push(field);if(row.some(x=>x.trim()))rows.push(row);row=[];field='';if(c==='\r'&&s[i+1]==='\n')i++}
+else field+=c}
+if(quoted)throw Error('파일이 잘렸어요. 다시 다운로드해 주세요.');
+if(field||row.length)rows.push([...row,field]);return rows}
+function tally(s){
+let [head=[],...rows]=parse(s.replace(/^\uFEFF/,''));
+const clean=x=>x.replace(/\s/g,'');let cols=titles.map(t=>head.findIndex(h=>clean(h).includes(clean(t))&&!h.includes('선정 이유')));
+if(cols.includes(-1)||new Set(cols).size!==12)throw Error('12개 상을 찾지 못했어요. 원본 설문지의 CSV를 선택해 주세요.');
+let extra=head.findIndex(h=>clean(h).includes('다른상')),valid=rows.filter(r=>cols.every(c=>people.includes(r[c]?.trim())));
+return {valid,cols,extra,skip:rows.length-valid.length,counts:cols.map(c=>people.map(n=>[n,valid.filter(r=>r[c].trim()===n).length]).sort((a,b)=>b[1]-a[1]))}}
+const main=document.querySelector('main');
+function el(parent,tag,text=''){let e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+document.querySelector('input').onchange=async e=>{
+main.replaceChildren();try{let {valid,cols,extra,skip,counts}=tally(await e.target.files[0].text());
+el(main,'h2','유효 응답 '+valid.length+'건 · 제외 '+skip+'건');
+el(main,'p','12개 부문에 모두 후보 이름이 있는 응답을 건별로 집계합니다. 익명 중복 제출은 구별할 수 없어요.');
+if(!valid.length)return;
+let grid=el(main,'section');counts.forEach((list,i)=>{let a=el(grid,'article');el(a,'h3',titles[i]);let best=list[0][1],w=list.filter(x=>x[1]===best);el(a,'b',(w.length>1?'공동 1위 · ':'1위 · ')+w.map(x=>x[0]).join(', ')+' ('+best+'표)');let d=el(a,'details');el(d,'summary','전체 득표');for(let [name,num] of list){let r=el(d,'div',name),m=el(r,'meter');m.max=valid.length;m.value=num;r.append(num+'표')}});
+el(main,'h2','자유 추천');let notes=valid.map(r=>r[extra]).filter(x=>x?.trim());if(!notes.length)el(main,'p','추천 내용이 없습니다.');notes.forEach(t=>el(main,'article',t));
+el(main,'h2','응답별 투표 내용');valid.forEach((r,i)=>{let d=el(main,'details');el(d,'summary','투표지 '+(i+1));cols.forEach((c,j)=>el(d,'div',titles[j]+' · '+r[c]));if(r[extra])el(d,'p',r[extra])})
+}catch(err){main.textContent=err.message}e.target.value=''}
+</script></html>
